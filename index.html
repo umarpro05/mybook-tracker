@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Мои Книги">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="theme-color" content="#4a90e2">
+    
+    <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3389/3389081.png">
+    <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/3389/3389081.png">
+
+    <title>Книжный Трекер</title>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --secondary: #e67e22;
+            --bg: #f5f7fa;
+            --card: #ffffff;
+            --text: #2c3e50;
+        }
+        * { -webkit-tap-highlight-color: transparent; } /* Убирает синюю вспышку при нажатии на iOS */
+        
+        body { 
+            font-family: -apple-system, system-ui, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; 
+            background: var(--bg); 
+            color: var(--text); 
+            margin: 0; 
+            padding: env(safe-area-inset-top) 15px 20px 15px; /* Учет вырезов на новых iPhone */
+            display: flex;
+            justify-content: center;
+        }
+        .container { width: 100%; max-width: 450px; display: flex; flex-direction: column; gap: 15px; margin-top: 20px; }
+        .card { background: var(--card); padding: 20px; border-radius: 20px; box-shadow: 0 8px 16px rgba(0,0,0,0.04); }
+        h2 { margin: 0 0 15px 0; font-size: 1.1rem; color: var(--primary); display: flex; justify-content: space-between; align-items: center; }
+        
+        .input-group { margin-bottom: 12px; }
+        label { display: block; font-size: 0.75rem; margin-bottom: 4px; color: #94a3b8; font-weight: 600; text-transform: uppercase; }
+        input { 
+            width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 12px; box-sizing: border-box; 
+            font-size: 16px; /* 16px предотвращает зум на iPhone при вводе */
+            background: #f8fafc;
+        }
+        input:focus { outline: none; border-color: var(--primary); background: #fff; }
+        
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .stat-box { background: #f8fafc; padding: 12px; border-radius: 14px; text-align: center; border: 1px solid #f1f5f9; }
+        .stat-value { display: block; font-size: 1.3rem; font-weight: 800; color: var(--text); }
+        .stat-label { font-size: 0.65rem; color: #94a3b8; font-weight: bold; }
+
+        .progress-section { margin-bottom: 15px; }
+        .progress-info { display: flex; justify-content: space-between; margin-bottom: 6px; font-weight: 700; font-size: 0.9rem; }
+        .progress-container { background: #f1f5f9; height: 10px; border-radius: 5px; overflow: hidden; }
+        .progress-bar { background: linear-gradient(90deg, var(--primary), #60a5fa); height: 100%; width: 0%; transition: 0.6s ease; }
+
+        .highlight { color: var(--secondary); }
+        .btn-reset { border: none; background: #fee2e2; color: #ef4444; padding: 6px 10px; border-radius: 8px; font-size: 0.7rem; font-weight: bold; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <h2>📖 Параметры <button class="btn-reset" onclick="resetData()">Сброс</button></h2>
+        <div class="input-group">
+            <label>Название книги</label>
+            <input type="text" id="title" placeholder="Введите название...">
+        </div>
+        <div class="stats-grid">
+            <div class="input-group"><label>Начало</label><input type="date" id="startDate"></div>
+            <div class="input-group"><label>Финиш</label><input type="date" id="endDate"></div>
+        </div>
+        <div class="stats-grid">
+            <div class="input-group"><label>Всего страниц</label><input type="number" id="totalPages" placeholder="0"></div>
+            <div class="input-group"><label>Прочитано</label><input type="number" id="readPages" placeholder="0"></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="progress-section">
+            <div class="progress-info"><span id="display-title">Прогресс</span><span id="stat-percent">0%</span></div>
+            <div class="progress-container"><div class="progress-bar" id="progressBar"></div></div>
+        </div>
+        <div class="stats-grid">
+            <div class="stat-box"><span class="stat-value" id="stat-daily-initial">0</span><span class="stat-label">План (день)</span></div>
+            <div class="stat-box"><span class="stat-value highlight" id="stat-daily-remain">0</span><span class="stat-label">Нужно сейчас</span></div>
+            <div class="stat-box"><span class="stat-value" id="stat-left">0</span><span class="stat-label">Осталось стр.</span></div>
+            <div class="stat-box"><span class="stat-value" id="stat-days-left">0</span><span class="stat-label">Дней осталось</span></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const fields = ['title', 'startDate', 'endDate', 'totalPages', 'readPages'];
+    const el = {};
+    fields.forEach(id => el[id] = document.getElementById(id));
+
+    function update() {
+        const total = parseInt(el.totalPages.value) || 0;
+        const read = parseInt(el.readPages.value) || 0;
+        const start = new Date(el.startDate.value);
+        const end = new Date(el.endDate.value);
+        const today = new Date();
+        today.setHours(0,0,0,0);
+
+        document.getElementById('display-title').innerText = el.title.value || 'Прогресс';
+        const percent = total > 0 ? Math.min(Math.round((read / total) * 100), 100) : 0;
+        document.getElementById('progressBar').style.width = percent + '%';
+        document.getElementById('stat-percent').innerText = percent + '%';
+        document.getElementById('stat-left').innerText = Math.max(total - read, 0);
+
+        if (el.startDate.value && el.endDate.value && total > 0) {
+            const totalDays = Math.ceil((end - start) / 86400000) + 1;
+            const remainDays = Math.ceil((end - today) / 86400000) + 1;
+            document.getElementById('stat-daily-initial').innerText = totalDays > 0 ? Math.ceil(total / totalDays) : 0;
+            document.getElementById('stat-days-left').innerText = remainDays > 0 ? remainDays : 0;
+            const pagesLeft = total - read;
+            const dailyRemain = document.getElementById('stat-daily-remain');
+            if (remainDays > 0) {
+                dailyRemain.innerText = pagesLeft > 0 ? Math.ceil(pagesLeft / remainDays) : 0;
+            } else {
+                dailyRemain.innerText = pagesLeft <= 0 ? '✓' : '!';
+            }
+        }
+        save();
+    }
+
+    function save() {
+        const data = {};
+        fields.forEach(id => data[id] = el[id].value);
+        localStorage.setItem('bookDataPWA', JSON.stringify(data));
+    }
+
+    function load() {
+        const data = JSON.parse(localStorage.getItem('bookDataPWA'));
+        if (data) {
+            fields.forEach(id => el[id].value = data[id] || '');
+        } else {
+            el.startDate.valueAsDate = new Date();
+        }
+        update();
+    }
+
+    function resetData() {
+        if(confirm('Сбросить все?')) { localStorage.clear(); location.reload(); }
+    }
+
+    fields.forEach(id => el[id].addEventListener('input', update));
+    window.onload = load;
+</script>
+</body>
+</html>
